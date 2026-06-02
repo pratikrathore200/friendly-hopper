@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Neon Ridge - 3D Endless Retro Roller</title>
+  <meta name="description" content="Race down the cyber highway in this high-speed, procedural 3D endless roller game. Buy skins, upgrade multipliers, and survive the neon grid.">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  
+  <!-- Telegram Web App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  
+  <!-- On-Screen Error Logger for debugging blank screens -->
+  <script>
+    window.addEventListener('error', function(e) {
+      console.error(e);
+      let errorDiv = document.getElementById('debug-error-panel');
+      if (!errorDiv) {
+        errorDiv = document.createElement('div');
+        errorDiv.id = 'debug-error-panel';
+        errorDiv.style.position = 'fixed';
+        errorDiv.style.top = '10px';
+        errorDiv.style.left = '10px';
+        errorDiv.style.width = 'calc(100% - 20px)';
+        errorDiv.style.background = 'rgba(220, 20, 60, 0.95)';
+        errorDiv.style.color = '#fff';
+        errorDiv.style.padding = '20px';
+        errorDiv.style.fontFamily = 'monospace';
+        errorDiv.style.fontSize = '13px';
+        errorDiv.style.lineHeight = '1.6';
+        errorDiv.style.zIndex = '999999';
+        errorDiv.style.borderRadius = '10px';
+        errorDiv.style.boxShadow = '0 10px 30px rgba(0,0,0,0.8)';
+        errorDiv.style.whiteSpace = 'pre-wrap';
+        errorDiv.style.pointerEvents = 'auto';
+        document.body.appendChild(errorDiv);
+      }
+      errorDiv.innerText = '⚠️ Game Error Detected:\n\n' + e.message + 
+                           '\nAt: ' + e.filename + ':' + e.lineno + ':' + e.colno + 
+                           '\n\nStack Trace:\n' + (e.error ? e.error.stack : 'N/A');
+    });
+  </script>
+</head>
+<body>
+
+  <!-- Fullscreen Canvas Container -->
+  <div id="game-container"></div>
+
+  <!-- Global Sound Toggle -->
+  <button id="mute-toggle-btn" class="audio-btn" onclick="toggleMuteState()">
+    <svg id="volume-icon-on" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v18c-1.39 0-4.85-2.73-5.83-3.71L3 14H1v-4h2l3.17-3.29C7.15 5.73 10.61 3 12 3zm6.5 9c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM16 4.07v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+    <svg id="volume-icon-off" class="hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.21.05-.42.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+  </button>
+
+  <!-- --- 1. HUD OVERLAY (During gameplay) --- -->
+  <div id="hud" class="ui-layer hidden">
+    <div class="hud-top">
+      <div class="score-container">
+        <span class="label">SCORE</span>
+        <span id="hud-score" class="value glow-text">0</span>
+      </div>
+      <div class="hud-center-controls">
+        <button class="pause-btn" onclick="window.gameController.togglePause()">PAUSE</button>
+      </div>
+      <div class="gems-indicator">
+        <svg class="gem-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 22h20L12 2z"/></svg>
+        <span id="hud-gems" class="value glow-text">0</span>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="speed-container">
+        <span id="hud-speed" class="speed-value">0 km/h</span>
+        <div class="hud-speed-bar">
+          <div id="hud-speed-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- 2. MAIN MENU SCREEN --- -->
+  <div id="menu-screen" class="ui-layer flex-center">
+    <div class="menu-card glass-panel text-center">
+      <h1 class="logo-text">NEON<br><span class="accent-text glow-text-magenta">RIDGE</span></h1>
+      <p class="subtitle">Endless Synthwave Roller</p>
+      
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="label">HIGH SCORE</span>
+          <span id="menu-highscore" class="value glow-text">0</span>
+        </div>
+        <div class="stat-box gems-indicator">
+          <span class="label">GEMS</span>
+          <span id="menu-gems" class="value glow-text">0</span>
+        </div>
+      </div>
+
+      <div class="menu-actions">
+        <button class="btn btn-primary glow-btn" onclick="startGameSession()">ROLL START</button>
+        <button class="btn btn-secondary" onclick="window.gameController.openShop()">CUSTOMIZE & UPGRADES</button>
+      </div>
+
+      <div class="controls-guide">
+        <p>Controls: Use <strong>A / D</strong> or <strong>← / →</strong> to steer.</p>
+        <p>Press <strong>SPACEBAR</strong> to jump over gaps.</p>
+        <p class="mobile-only-text">Mobile: Drag finger to steer. Tap top screen to jump.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- 3. GAMEOVER SCREEN --- -->
+  <div id="gameover-screen" class="ui-layer flex-center hidden">
+    <div class="menu-card glass-panel text-center error-glow">
+      <h2 class="logo-text mini-logo glow-text-red">CRASHED</h2>
+      <p id="gameover-highscore" class="high-score-announcement">HIGH SCORE: 0</p>
+      
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="label">FINAL SCORE</span>
+          <span id="final-score" class="value glow-text-red">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">GEMS EARNED</span>
+          <span id="final-gems" class="value glow-text-yellow">+0</span>
+        </div>
+      </div>
+
+      <div class="menu-actions">
+        <button class="btn btn-primary glow-btn-red" onclick="startGameSession()">RETRY</button>
+        <button id="tg-submit-btn" class="btn btn-secondary hidden" onclick="submitTelegramScore()">SUBMIT SCORE</button>
+        <button class="btn btn-secondary" onclick="window.gameController.openShop()">UPGRADE SHOP</button>
+        <button class="btn btn-tertiary" onclick="backToMenu()">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- 4. PAUSE SCREEN --- -->
+  <div id="pause-screen" class="ui-layer flex-center hidden">
+    <div class="menu-card glass-panel text-center">
+      <h2 class="logo-text mini-logo glow-text-cyan">PAUSED</h2>
+      
+      <div class="menu-actions margin-top-md">
+        <button class="btn btn-primary" onclick="window.gameController.togglePause()">RESUME</button>
+        <button class="btn btn-secondary" onclick="backToMenu()">QUIT RUN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- 5. SHOP SCREEN --- -->
+  <div id="shop-screen" class="ui-layer flex-center hidden">
+    <div class="shop-panel glass-panel">
+      <div class="shop-header">
+        <h2>NEON SHOP</h2>
+        <div class="shop-gems-count gems-indicator">
+          <svg class="gem-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 22h20L12 2z"/></svg>
+          <span id="shop-gems" class="value glow-text-yellow">0</span>
+        </div>
+      </div>
+      
+      <div class="shop-body scrollable-area">
+        <!-- Upgrades Section -->
+        <h3 class="section-title">ENGINE UPGRADES</h3>
+        <div id="upgrades-list" class="shop-grid">
+          <!-- Upgrades rendered dynamically via shop.js -->
+        </div>
+
+        <!-- Skins Section -->
+        <h3 class="section-title margin-top-md">NEON BALL CUSTOMIZATION</h3>
+        <div id="skins-list" class="shop-grid">
+          <!-- Skins rendered dynamically via shop.js -->
+        </div>
+      </div>
+
+      <div class="shop-footer">
+        <button class="btn btn-secondary" onclick="window.gameController.closeShop()">BACK TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- JS Entry Scripts --- -->
+  <script type="module" src="game.js"></script>
+
+  <script>
+    // Entry binding helpers for HTML inline handlers
+    function startGameSession() {
+      if (window.gameAudio) window.gameAudio.playClick();
+      window.gameController.startGame();
+    }
+
+    function backToMenu() {
+      if (window.gameAudio) {
+        window.gameAudio.playClick();
+        window.gameAudio.stopMusic();
+      }
+      
+      // Reset interfaces
+      document.getElementById('gameover-screen').classList.add('hidden');
+      document.getElementById('pause-screen').classList.add('hidden');
+      document.getElementById('shop-screen').classList.add('hidden');
+      document.getElementById('menu-screen').classList.remove('hidden');
+      
+      window.gameController.state = 'menu';
+      window.gameController.updateUI();
+    }
+
+    function toggleMuteState() {
+      if (!window.gameAudio) return;
+      const isMuted = window.gameAudio.toggleMute();
+      
+      const onIcon = document.getElementById('volume-icon-on');
+      const offIcon = document.getElementById('volume-icon-off');
+      
+      if (isMuted) {
+        onIcon.classList.add('hidden');
+        offIcon.classList.remove('hidden');
+      } else {
+        onIcon.classList.remove('hidden');
+        offIcon.classList.add('hidden');
+      }
+    }
+
+    function submitTelegramScore() {
+      const tg = window.Telegram ? window.Telegram.WebApp : null;
+      if (tg) {
+        if (window.gameAudio) window.gameAudio.playClick();
+        tg.sendData(JSON.stringify({
+          event: 'game_over',
+          score: window.gameController.score,
+          gems: window.gameController.gemsCollectedThisRun,
+          highScore: window.gameShop.getHighScore()
+        }));
+      }
+    }
+  </script>
+</body>
+</html>
