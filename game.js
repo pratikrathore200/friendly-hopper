@@ -1,9 +1,14 @@
 // game.js - Core Game Controller for Neon Ridge
 
+import { inject } from '@vercel/analytics';
+
 import './audio.js';
 import './shop.js';
 import './track.js';
 import './physics.js';
+
+// Initialize Vercel Analytics
+inject();
 
 class GameController {
   constructor() {
