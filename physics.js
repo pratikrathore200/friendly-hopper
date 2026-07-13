@@ -4,7 +4,7 @@ class PhysicsEngine {
   constructor() {
     this.player = {
       x: 0,
-      y: 1.5 + 0.8, // segment top + radius
+      y: 1.55, // segment top + radius
       z: -10, // Start slightly forward
       radius: 0.8,
       vx: 0,
@@ -33,12 +33,12 @@ class PhysicsEngine {
 
   reset() {
     this.player.x = 0;
-    this.player.y = 3.0; // Start slightly above the ground
+    this.player.y = 1.55; // Start slightly above the ground
     this.player.z = -10;
     this.player.vx = 0;
     this.player.vy = 0;
     this.player.vz = -this.BASE_FORWARD_SPEED;
-    this.player.isGrounded = false;
+    this.player.isGrounded = true;
     this.player.isJumping = false;
     this.player.boostTimer = 0;
     this.player.crashed = false;
@@ -142,7 +142,7 @@ class PhysicsEngine {
           // Check if player is landing on the top of the track
           // The landing window is if the player's bottom edge is close to or just below the top of the floor
           // and the player is moving downwards (vy <= 0.01)
-          if (p.y - p.radius <= topY + 0.1 && p.y - p.radius >= topY - 1.2 && p.vy <= 0.05) {
+          if (p.y - p.radius <= topY + 0.1 && p.y - p.radius >= topY - 2.5 && p.vy <= 0.05) {
             currentFloorY = topY;
             foundGrounded = true;
           }

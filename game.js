@@ -237,15 +237,41 @@ class GameController {
     window.addEventListener('mouseup', handleEnd);
 
     // Touch events
+    let touchStartY = 0;
+    let touchStartTime = 0;
+
     container.addEventListener('touchstart', (e) => {
-      if (e.touches.length > 0) handleStart(e.touches[0].clientX);
+      if (e.touches.length > 0) {
+        handleStart(e.touches[0].clientX);
+        touchStartY = e.touches[0].clientY;
+        touchStartTime = Date.now();
+      }
     }, { passive: true });
 
     container.addEventListener('touchmove', (e) => {
       if (e.touches.length > 0) handleMove(e.touches[0].clientX);
     }, { passive: true });
     
-    container.addEventListener('touchend', handleEnd);
+    container.addEventListener('touchend', (e) => {
+      handleEnd();
+      
+      // Detect tap at top of screen for jump (within 200ms and less than 30px movement)
+      if (this.state === 'playing' && touchStartY > 0 && Date.now() - touchStartTime < 200) {
+        const touchEndY = e.changedTouches.length > 0 ? e.changedTouches[0].clientY : touchStartY;
+        const yDelta = Math.abs(touchEndY - touchStartY);
+        
+        // If tap is in top 30% of screen and minimal vertical movement
+        if (touchStartY < container.clientHeight * 0.3 && yDelta < 30) {
+          // Trigger jump
+          this.keys['Space'] = true;
+          setTimeout(() => {
+            this.keys['Space'] = false;
+          }, 50);
+          if (window.gameAudio) window.gameAudio.resume();
+        }
+      }
+      touchStartY = 0;
+    });
   }
 
   onWindowResize() {
