@@ -5,8 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npx vite build",
+    "build": "node -e \"(async()=>{const { build } = await import('vite'); await build();})()\"",
     "preview": "vite preview"
+  },
+  "engines": {
+    "node": "18.x"
   },
   "devDependencies": {
     "vite": "^5.0.0"
