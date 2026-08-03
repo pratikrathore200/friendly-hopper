@@ -1,9 +1,14 @@
 // game.js - Core Game Controller for Neon Ridge
 
+import { inject } from '@vercel/analytics';
+
 import './audio.js';
 import './shop.js';
 import './track.js';
 import './physics.js';
+
+// Initialize Vercel Analytics
+inject();
 
 class GameController {
   constructor() {
@@ -226,21 +231,82 @@ class GameController {
       this.touchXOffset = null;
     };
 
+    // Helper to trigger a jump consistently
+    const triggerJump = () => {
+      // Emulate Space key press briefly so existing physics jump code handles it
+      this.keys['Space'] = true;
+      setTimeout(() => {
+        this.keys['Space'] = false;
+      }, 50);
+      if (window.gameAudio) window.gameAudio.resume();
+    };
     // Mouse events
     container.addEventListener('mousedown', (e) => handleStart(e.clientX));
     container.addEventListener('mousemove', (e) => handleMove(e.clientX));
     window.addEventListener('mouseup', handleEnd);
 
-    // Touch events
+    // Touch events (supports: drag steering, single-top-tap, double-tap, and swipe-up jump)
+    let touchStartY = 0;
+    let touchStartTime = 0;
+    let touchStartX = 0;
+    let touchMoved = false;
+    let lastTapTime = 0;
+
     container.addEventListener('touchstart', (e) => {
-      if (e.touches.length > 0) handleStart(e.touches[0].clientX);
+      if (e.touches.length > 0) {
+        const t = e.touches[0];
+        handleStart(t.clientX);
+        touchStartY = t.clientY;
+        touchStartX = t.clientX;
+        touchStartTime = Date.now();
+        touchMoved = false;
+      }
     }, { passive: true });
 
     container.addEventListener('touchmove', (e) => {
-      if (e.touches.length > 0) handleMove(e.touches[0].clientX);
+      if (e.touches.length > 0) {
+        touchMoved = true;
+        handleMove(e.touches[0].clientX);
+      }
     }, { passive: true });
     
-    container.addEventListener('touchend', handleEnd);
+    container.addEventListener('touchend', (e) => {
+      handleEnd();
+
+      const now = Date.now();
+      const dt = now - touchStartTime;
+      const touchEnd = (e.changedTouches && e.changedTouches.length > 0) ? e.changedTouches[0] : null;
+      const endY = touchEnd ? touchEnd.clientY : touchStartY;
+      const endX = touchEnd ? touchEnd.clientX : touchStartX;
+      const deltaY = touchStartY - endY; // positive when swipe up
+      const deltaX = endX - touchStartX;
+
+      // 1) Swipe up gesture: quick upward movement => jump
+      if (this.state === 'playing' && deltaY > 40 && Math.abs(deltaX) < 120 && dt < 600) {
+        triggerJump();
+        touchStartY = 0;
+        return;
+      }
+
+      // 2) Tap detection (no significant move)
+      if (this.state === 'playing' && !touchMoved && dt < 300) {
+        // Double-tap detection
+        if (now - lastTapTime < 350) {
+          // Double tap -> jump
+          triggerJump();
+          lastTapTime = 0;
+        } else {
+          // Single quick tap: if in top 30% area trigger jump (existing behavior)
+          if (touchStartY > 0 && touchStartY < container.clientHeight * 0.3) {
+            triggerJump();
+          }
+          lastTapTime = now;
+        }
+      }
+
+      touchStartY = 0;
+      touchMoved = false;
+    });
   }
 
   onWindowResize() {
