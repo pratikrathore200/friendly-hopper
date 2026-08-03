@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Neon Ridge - 3D Endless Retro Roller</title>
+  <meta name="description" content="Race down the cyber highway in this high-speed, procedural 3D endless roller game. Buy skins, upgrade multipliers, and survive the neon grid.">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheets -->
+  
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  
+  <!-- Telegram Web App SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  
+  <!-- Game Sub-Systems (load before game.js module) -->
+
+  <!-- On-Screen Error Logger for debugging blank screens -->
+  <script>
+    window.addEventListener('error', function(e) {
+      console.error(e);
+      let errorDiv = document.getElementById('debug-error-panel');
+      if (!errorDiv) {
+        errorDiv = document.createElement('div');
+        errorDiv.id = 'debug-error-panel';
+        errorDiv.style.position = 'fixed';
+        errorDiv.style.top = '10px';
+        errorDiv.style.left = '10px';
+        errorDiv.style.width = 'calc(100% - 20px)';
+        errorDiv.style.background = 'rgba(220, 20, 60, 0.95)';
+        errorDiv.style.color = '#fff';
+        errorDiv.style.padding = '20px';
+        errorDiv.style.fontFamily = 'monospace';
+        errorDiv.style.fontSize = '13px';
+        errorDiv.style.zIndex = '999999';
+        document.body.appendChild(errorDiv);
+      }
+      errorDiv.innerText = '⚠️ Game Error:\n' + e.message + '\n' + e.filename + ':' + e.lineno;
+    });
+  </script>
+  <script type="module" crossorigin src="/assets/index-DMqGI59l.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-CvTlSonW.css">
+</head>
+<body>
+
+  <!-- Fullscreen Canvas Container -->
+  <div id="game-container"></div>
+
+  <!-- Global Sound Toggle -->
+  <button id="mute-toggle-btn" class="audio-btn" onclick="toggleMuteState()">
+    <svg id="volume-icon-on" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3v18c-1.39 0-4.85-2.73-5.83-3.71L3 14H1v-4h2l3.17-3.29C7.15 5.73 10.61 3 12 3zm6.5 9c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM16 4.07v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+    <svg id="volume-icon-off" class="hidden" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.21.05-.42.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+  </button>
+
+  <!-- --- 1. HUD OVERLAY --- -->
+  <div id="hud" class="ui-layer hidden">
+    <div class="hud-top">
+      <div class="score-container">
+        <span class="label">SCORE</span>
+        <span id="hud-score" class="value glow-text-cyan">0</span>
+      </div>
+      <div class="hud-center-controls">
+        <button class="pause-btn" onclick="window.gameController.togglePause()">PAUSE</button>
+      </div>
+      <div class="currency-indicators">
+        <div class="coins-indicator">
+          <span class="coin-icon-small">🪙</span>
+          <span id="hud-coins" class="value glow-text-yellow">0</span>
+        </div>
+        <div class="gems-indicator">
+          <span class="gem-icon-small">💎</span>
+          <span id="hud-gems" class="value glow-text-magenta">0</span>
+        </div>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="speed-container">
+        <span id="hud-speed" class="speed-value">0 km/h</span>
+        <div class="hud-speed-bar">
+          <div id="hud-speed-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- 2. MAIN MENU SCREEN --- -->
+  <!-- UI Layer -->
+  <div id="ui-layer">
+    
+    <!-- Login Screen -->
+    <div id="login-screen" class="menu-container glass-panel hidden">
+      <h1 class="glow-text">NEON RIDGE</h1>
+      <p style="margin-bottom: 20px; font-size: 0.9rem; opacity: 0.8;">Sync your progress and climb the leaderboards!</p>
+      
+      <div class="action-grid" style="display: flex; flex-direction: column; gap: 15px;">
+        <button class="btn btn-primary" onclick="window.gameFirebase.loginGoogle()">
+          <span style="font-size: 1.2rem; margin-right: 10px;">G</span> CONTINUE WITH GOOGLE
+        </button>
+        <button class="btn btn-secondary" style="background: #2481cc; color: white;" onclick="alert('Telegram WebApp login coming soon!')">
+          <span style="font-size: 1.2rem; margin-right: 10px;">✈</span> CONTINUE WITH TELEGRAM
+        </button>
+        <button class="btn btn-tertiary" onclick="window.gameFirebase.loginGuest()">
+          PLAY AS GUEST
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="main-menu" class="menu-container glass-panel">
+
+      <!-- Logo -->
+      <div style="position:relative; text-align:center; margin-bottom:4px;">
+        <h1 class="logo-text">NEON<br><span class="accent-text glow-text-magenta">RIDGE</span></h1>
+        <p class="subtitle" style="margin-top:4px;">Endless Synthwave Roller</p>
+        <!-- Live player count -->
+        <div class="live-count-badge">
+          <span class="live-dot"></span>
+          <span id="live-player-count">1,247</span> playing now
+        </div>
+      </div>
+
+      <!-- Skin Preview Canvas -->
+      <div class="skin-preview-wrap">
+        <canvas id="skin-preview-canvas" width="90" height="90"></canvas>
+        <div class="skin-preview-label" id="skin-preview-name">Neon Magenta</div>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="label">HIGH SCORE</span>
+          <span id="menu-highscore" class="value glow-text-cyan">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">BEST DIST</span>
+          <span id="menu-best-dist" class="value glow-text-green">0m</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">RUNS</span>
+          <span id="menu-total-runs" class="value glow-text-yellow">0</span>
+        </div>
+      </div>
+
+      <!-- Currencies Row -->
+      <div class="stats-row" style="margin-top:6px;">
+        <div class="stat-box">
+          <span class="label">🪙 COINS</span>
+          <span id="menu-coins" class="value glow-text-yellow">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">💎 GEMS</span>
+          <span id="menu-gems" class="value glow-text-magenta">0</span>
+        </div>
+        <div class="stat-box streak-box" id="streak-stat-box">
+          <span class="label">🔥 STREAK</span>
+          <span id="menu-streak" class="value glow-text-orange">0</span>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="menu-actions">
+        <button class="btn btn-primary glow-btn play-btn" onclick="startGameSession()">▶ PLAY</button>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-secondary shop-btn-wrap" style="flex:1; position:relative;" onclick="window.gameController.openShop()">
+            SHOP
+            <span class="shop-new-badge" id="shop-new-badge">NEW</span>
+          </button>
+          <button class="btn btn-secondary" style="flex:1;" onclick="shareMenuAction()">📤 SHARE</button>
+        </div>
+        <div class="social-row" style="display:flex; gap:10px; margin-top:8px;">
+          <button class="btn btn-tertiary" style="flex:1" onclick="openLeaderboard()">🏆 LEADERBOARD</button>
+          <button class="btn btn-tertiary" style="flex:1" onclick="openChat()">👥 FRIENDS</button>
+        </div>
+      </div>
+
+      <!-- Mobile Controls Hint -->
+      <div class="controls-hint" id="controls-hint">
+        <span>👆 Swipe to Steer</span>
+        <span>⬆️ Swipe Up to Jump</span>
+      </div>
+
+      <!-- Version tag -->
+      <div class="version-tag">v1.0</div>
+    </div>
+  </div>
+
+  <!-- Daily Reward Popup -->
+  <div id="daily-reward-popup" class="ui-layer flex-center hidden" style="z-index:5000; background:rgba(0,0,0,0.85);">
+    <div class="menu-card glass-panel text-center daily-reward-card">
+      <div class="daily-reward-icon">🎁</div>
+      <h2 class="glow-text-cyan" style="font-size:1.3rem; margin-bottom:4px;">DAILY REWARD</h2>
+      <p style="opacity:0.7; font-size:0.8rem; margin-bottom:12px;">Day <span id="reward-day-num">1</span> Login Streak</p>
+      <div class="reward-amount-display">
+        <span class="reward-coin-icon">🪙</span>
+        <span id="reward-coins-amount" class="reward-amount glow-text-yellow">+100</span>
+      </div>
+      <div id="reward-gems-row" class="hidden" style="margin-top:6px;">
+        <span class="reward-coin-icon">💎</span>
+        <span id="reward-gems-amount" class="reward-amount glow-text-magenta">+10</span>
+      </div>
+      <!-- Streak visual -->
+      <div class="streak-dots" style="margin:14px 0;">
+        <div class="streak-dot" id="sd-1">1</div>
+        <div class="streak-dot" id="sd-2">2</div>
+        <div class="streak-dot" id="sd-3">3</div>
+        <div class="streak-dot" id="sd-4">4</div>
+        <div class="streak-dot" id="sd-5">5</div>
+        <div class="streak-dot" id="sd-6">6</div>
+        <div class="streak-dot" id="sd-7">🔥</div>
+      </div>
+      <button class="btn btn-primary glow-btn" style="width:100%;" onclick="closeDailyReward()">CLAIM REWARD</button>
+    </div>
+  </div>
+
+  <!-- --- 3. GAMEOVER SCREEN --- -->
+  <div id="gameover-screen" class="ui-layer flex-center hidden">
+    <div class="menu-card glass-panel text-center error-glow" style="max-width: 500px;">
+      <h2 class="logo-text mini-logo glow-text-red">CRASHED</h2>
+      <p id="gameover-highscore" class="high-score-announcement">HIGH SCORE: 0</p>
+      <p id="gameover-rank" class="rank-announcement glow-text-cyan">⭐ Rank #--</p>
+      
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="label">FINAL SCORE</span>
+          <span id="final-score" class="value glow-text-cyan">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="label">BASE COINS</span>
+          <span id="final-coins" class="value glow-text-yellow">+0</span>
+        </div>
+      </div>
+
+      <!-- Monetization Action Row -->
+      <div class="action-grid margin-top-md">
+        <button id="ad-btn" class="btn btn-primary" style="background: #FFD600; color: #000; box-shadow: 0 0 15px rgba(255, 215, 0, 0.4);" onclick="watchAdForMultiplier()">
+           WATCH AD
+           <span class="btn-small-text">+50% COINS</span>
+        </button>
+        <button id="claim-btn" class="btn btn-secondary" onclick="claimCoinsAndMenu()">
+           CLAIM
+           <span class="btn-small-text">STANDARD</span>
+        </button>
+      </div>
+
+      <!-- Social Action Row -->
+      <div class="action-grid margin-top-md">
+        <button class="btn btn-secondary" onclick="openLeaderboard()">LEADERBOARD</button>
+        <button class="btn btn-secondary" style="background: rgba(0, 230, 118, 0.1); border-color: #00E676; color: #00E676;" onclick="shareScoreAction()">SHARE SCORE</button>
+      </div>
+      
+      <button class="btn btn-tertiary margin-top-md" style="width: 100%;" onclick="startGameSession()">QUICK RETRY</button>
+    </div>
+  </div>
+
+  <!-- --- AD OVERLAY (MOCK) --- -->
+  <div id="ad-overlay" class="ui-layer flex-center hidden" style="background: rgba(0,0,0,0.95); z-index: 99999;">
+      <div class="text-center">
+          <h2 class="glow-text-cyan">WATCHING SPONSORED AD...</h2>
+          <div class="margin-top-md" style="width: 300px; height: 200px; background: #111; border: 1px solid #333; display:flex; align-items:center; justify-content:center;">
+              <span id="ad-timer" style="font-size: 3rem; font-family: var(--font-header);">15</span>
+          </div>
+          <p class="margin-top-md" style="color:#aaa">Please wait for the ad to complete to claim your reward.</p>
+          <button id="ad-close-btn" class="btn btn-secondary margin-top-md hidden">CLAIM BONUS</button>
+      </div>
+  </div>
+
+  <!-- --- 4. PAUSE SCREEN --- -->
+  <div id="pause-screen" class="ui-layer flex-center hidden">
+    <div class="menu-card glass-panel text-center">
+      <h2 class="logo-text mini-logo glow-text-cyan">PAUSED</h2>
+      <div class="menu-actions margin-top-md">
+        <button class="btn btn-primary" onclick="window.gameController.togglePause()">RESUME</button>
+        <button class="btn btn-secondary" onclick="backToMenu()">QUIT RUN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- 5. SHOP SCREEN --- -->
+  <div id="shop-screen" class="ui-layer flex-center hidden">
+    <div class="shop-panel glass-panel">
+      <div class="shop-header">
+        <h2>NEON SHOP</h2>
+        <div style="display:flex; gap:15px;">
+            <div class="shop-gems-count">
+              <span class="coin-icon-small">🪙</span>
+              <span id="shop-coins" class="value glow-text-yellow">0</span>
+            </div>
+            <div class="shop-gems-count" style="border-color: rgba(255,0,127,0.3);">
+              <span class="gem-icon-small">💎</span>
+              <span id="shop-gems" class="value glow-text-magenta">0</span>
+            </div>
+        </div>
+      </div>
+      
+      <div class="shop-body scrollable-area">
+        <h3 class="section-title">UPGRADES (COINS)</h3>
+        <div id="upgrades-list" class="shop-grid margin-bottom-md"></div>
+
+        <h3 class="section-title margin-top-md">SKINS & THEMES</h3>
+        <div id="skins-list" class="shop-grid"></div>
+      </div>
+
+      <div class="shop-footer">
+        <button class="btn btn-secondary" onclick="window.gameController.closeShop()">BACK TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- --- LEADERBOARD MODAL --- -->
+  <div id="leaderboard-modal" class="ui-layer flex-center hidden" style="background: rgba(0,0,0,0.8); z-index: 1000;">
+      <div class="menu-card glass-panel" style="width: 95%; max-width: 500px; max-height: 80vh; display:flex; flex-direction:column;">
+          <h2 class="text-center glow-text-cyan">LEADERBOARD</h2>
+          <div style="display:flex; gap:10px; margin: 15px 0;">
+              <button class="btn btn-secondary" style="flex:1" onclick="renderLeaderboardUI('global')">GLOBAL</button>
+              <button class="btn btn-secondary" style="flex:1" onclick="renderLeaderboardUI('friends')">FRIENDS</button>
+          </div>
+          <div id="leaderboard-list" class="scrollable-area" style="flex:1; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px;">
+              <!-- Items injected via JS -->
+          </div>
+          <button class="btn btn-tertiary margin-top-md" onclick="document.getElementById('leaderboard-modal').classList.add('hidden')">CLOSE</button>
+      </div>
+  </div>
+
+  <!-- --- CHAT / FRIENDS MODAL --- -->
+  <div id="chat-modal" class="ui-layer flex-center hidden" style="background: rgba(0,0,0,0.8); z-index: 1000;">
+      <div class="menu-card glass-panel" style="width: 95%; max-width: 500px; max-height: 80vh; display:flex; flex-direction:column;">
+          <h2 class="text-center glow-text-magenta">FRIENDS & CHAT</h2>
+          <div id="friends-list" class="scrollable-area margin-top-md" style="flex:1; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px;">
+              <!-- Items injected via JS -->
+          </div>
+          <button class="btn btn-tertiary margin-top-md" onclick="document.getElementById('chat-modal').classList.add('hidden')">CLOSE</button>
+      </div>
+  </div>
+
+  <!-- --- JS Entry Scripts --- -->
+
+  <script>
+    // Entry binding helpers for HTML inline handlers
+    function startGameSession() {
+      if (window.gameAudio) window.gameAudio.playClick();
+      window.gameController.startGame();
+    }
+
+    function backToMenu() {
+      if (window.gameAudio) {
+        window.gameAudio.playClick();
+        window.gameAudio.stopMusic();
+      }
+      document.getElementById('gameover-screen').classList.add('hidden');
+      document.getElementById('pause-screen').classList.add('hidden');
+      document.getElementById('shop-screen').classList.add('hidden');
+      document.getElementById('main-menu').classList.remove('hidden');
+      document.getElementById('ui-layer').classList.remove('hidden');
+      window.gameController.state = 'menu';
+      window.gameController.updateUI();
+    }
+
+    function toggleMuteState() {
+      if (!window.gameAudio) return;
+      const isMuted = window.gameAudio.toggleMute();
+      const onIcon = document.getElementById('volume-icon-on');
+      const offIcon = document.getElementById('volume-icon-off');
+      if (isMuted) {
+        onIcon.classList.add('hidden');
+        offIcon.classList.remove('hidden');
+      } else {
+        onIcon.classList.remove('hidden');
+        offIcon.classList.add('hidden');
+      }
+    }
+    
+    // FTUE Check on load
+    window.onload = () => {
+        // Initialize Firebase (works in mock mode if no API key yet)
+        if (window.gameFirebase) {
+            window.gameFirebase.init();
+        } else {
+            // No firebase.js loaded - just show the main menu directly
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('main-menu').classList.remove('hidden');
+        }
+        
+        if (window.gameOnboarding) {
+            setTimeout(() => { window.gameOnboarding.startTutorial(); }, 800);
+        }
+    };
+
+    // --- Robust AdManager Implementation ---
+    class AdManager {
+        static async showRewardedAd() {
+            return new Promise((resolve, reject) => {
+                const overlay = document.getElementById('ad-overlay');
+                const timerEl = document.getElementById('ad-timer');
+                const closeBtn = document.getElementById('ad-close-btn');
+                
+                overlay.classList.remove('hidden');
+                closeBtn.classList.add('hidden');
+                
+                let timeLeft = 10; // Mock ad duration
+                timerEl.innerText = timeLeft;
+                
+                // Fallback timeout in case ad "hangs"
+                const safeTimeout = setTimeout(() => {
+                    clearInterval(interval);
+                    overlay.classList.add('hidden');
+                    reject(new Error("Ad timeout"));
+                }, 15000);
+
+                const interval = setInterval(() => {
+                    timeLeft--;
+                    timerEl.innerText = timeLeft;
+                    
+                    if (timeLeft <= 0) {
+                        clearInterval(interval);
+                        clearTimeout(safeTimeout);
+                        timerEl.innerText = "DONE!";
+                        closeBtn.classList.remove('hidden');
+                        
+                        // Bind dynamic resolve to the close button
+                        closeBtn.onclick = () => {
+                            overlay.classList.add('hidden');
+                            resolve(true);
+                        };
+                    }
+                }, 1000);
+            });
+        }
+    }
+
+    async function watchAdForMultiplier() {
+        const btn = document.getElementById('ad-btn');
+        btn.disabled = true; // Prevent double-clicks
+        
+        try {
+            const success = await AdManager.showRewardedAd();
+            if (success) {
+                if (window.gameAnalytics) window.gameAnalytics.trackAdWatched('post_game_multiplier');
+                
+                const bonus = Math.floor(window.gameController.finalBaseCoins * 0.5);
+                window.gameShop.addCoins(window.gameController.finalBaseCoins + bonus);
+                
+                if (window.gameNotifications) {
+                    window.gameNotifications.show(`Ad Complete! +${window.gameController.finalBaseCoins + bonus} Coins`, 'reward');
+                }
+                backToMenu();
+            }
+        } catch (err) {
+            console.error("Ad failed:", err);
+            if (window.gameNotifications) window.gameNotifications.show("Ad failed to load. Try again later.", "challenge");
+            btn.disabled = false;
+        }
+    }
+    
+    function claimCoinsAndMenu() {
+        window.gameShop.addCoins(window.gameController.finalBaseCoins);
+        backToMenu();
+    }
+
+    // Leaderboard UI
+    function openLeaderboard() {
+        document.getElementById('leaderboard-modal').classList.remove('hidden');
+        renderLeaderboardUI('global');
+    }
+    
+    function renderLeaderboardUI(type) {
+        const listContainer = document.getElementById('leaderboard-list');
+        listContainer.innerHTML = '';
+        if (!window.gameLeaderboard) return;
+        
+        const data = type === 'global' ? window.gameLeaderboard.getTopGlobal(50) : window.gameLeaderboard.friends;
+        
+        data.forEach(entry => {
+            const div = document.createElement('div');
+            div.style.display = 'flex';
+            div.style.justifyContent = 'space-between';
+            div.style.padding = '10px';
+            div.style.borderBottom = '1px solid rgba(255,255,255,0.1)';
+            div.style.alignItems = 'center';
+            
+            const isMe = entry.isPlayer;
+            const rank = type === 'global' ? entry.rank : entry.friendRank;
+            const badge = window.gameLeaderboard.getBadge(rank);
+            
+            div.innerHTML = `
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="font-family:var(--font-header); width: 30px; color: ${isMe ? '#00ffff' : '#aaa'}">${rank}.</span>
+                    <span style="font-weight: bold; color: ${isMe ? '#00ffff' : '#fff'}">${badge} ${entry.name}</span>
+                </div>
+                <div style="font-family:var(--font-header); color:#ffd700;">${entry.score}</div>
+            `;
+            listContainer.appendChild(div);
+        });
+    }
+
+    // Social UI
+    function shareScoreAction() {
+        if (!window.gameSocial) return;
+        window.gameSocial.shareScore('whatsapp', window.gameController.score);
+        if (window.gameNotifications) {
+            window.gameNotifications.show("Share link copied! Send to friends to earn +200 Coins!", 'social');
+        }
+    }
+
+    // Chat UI
+    function openChat() {
+        document.getElementById('chat-modal').classList.remove('hidden');
+        const listContainer = document.getElementById('friends-list');
+        listContainer.innerHTML = '';
+        
+        if (!window.gameChat) return;
+        
+        const friends = window.gameChat.getFriendsList();
+        friends.forEach(f => {
+            const div = document.createElement('div');
+            div.style.display = 'flex';
+            div.style.justifyContent = 'space-between';
+            div.style.padding = '12px 10px';
+            div.style.borderBottom = '1px solid rgba(255,255,255,0.1)';
+            div.style.alignItems = 'center';
+            
+            const dotColor = f.isOnline ? '#00ff66' : '#555';
+            
+            div.innerHTML = `
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <div style="width:10px; height:10px; border-radius:50%; background:${dotColor};"></div>
+                    <span style="font-weight: bold;">${f.name}</span>
+                    <span style="font-size: 0.75rem; color:#aaa;">Score: ${f.score}</span>
+                </div>
+                <div>
+                    <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.7rem;" onclick="window.gameChat.sendChallenge('${f.name}')">CHALLENGE</button>
+                </div>
+            `;
+            listContainer.appendChild(div);
+        });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"path": "D:/py codes/New folder"
+		},
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "friendly-hopper"
+	}
+}
